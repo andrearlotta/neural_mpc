@@ -1,0 +1,15 @@
+<launch>
+  <!-- Number of robot-specific YOLO pipelines to start. -->
+  <arg name="n_robots" default="3" />
+
+  <!--
+    ROS1 launch XML has no native for-loop. This node expands
+    yolov7_multi_single_agent.launch for agent_id = 1..n_robots.
+  -->
+  <node name="yolov7_multi_spawner"
+        pkg="nmpc_ros"
+        type="yolov7_multi_spawner.py"
+        output="screen">
+    <param name="n_robots" value="$(arg n_robots)" />
+  </node>
+</launch>

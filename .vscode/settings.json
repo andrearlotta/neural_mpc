@@ -3,5 +3,6 @@
         "./ros/src/nmpc_ros/src",
         "./ros/src/nmpc_ros/src",
         "./ros/src/yolov7-ros/src"
-    ]
+    ],
+    "cmake.sourceDirectory": "/home/andre/wkspaces/ROS/neural_mpc/ros/src"
 }

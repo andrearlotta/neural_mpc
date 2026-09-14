@@ -1,0 +1,62 @@
+<launch>
+  <!-- Single team-size parameter for the ROS side of the experiment. -->
+  <arg name="n_robots" default="3" />
+  <arg name="max_dist" default="6.0" />
+
+  <!-- Preserve the original startup delays. The data-association delay for
+       agent i is data_assoc_start_delay + (i-1)*data_assoc_delay_step. -->
+  <arg name="connectivity_start_delay" default="10.0" />
+  <arg name="data_assoc_start_delay" default="5.0" />
+  <arg name="data_assoc_delay_step" default="1.0" />
+
+  <!-- Set false when Unity already places the robots. For N > 3, either set
+       this false or provide N initial poses below. -->
+  <arg name="publish_initial_poses" default="true" />
+
+  <include file="$(find ros_tcp_endpoint)/launch/endpoint.launch"/>
+  <include file="$(find nmpc_ros)/launch/yolov7_multi_parametric.launch">
+    <arg name="n_robots" value="$(arg n_robots)" />
+  </include>
+
+  <!-- Clustering: only the cardinality is parameterized. -->
+  <node name="Assignment" pkg="nmpc_ros" type="kmeans_2classes_parametric.py" output="screen">
+    <param name="n_agents" value="$(arg n_robots)" />
+  </node>
+
+  <!-- Connectivity/synchronization: same logic, parametric team size. -->
+  <node name="Lambda_2"
+        pkg="nmpc_ros"
+        type="connectivity_node_sync.py"
+        output="screen"
+        launch-prefix="bash -c 'sleep $(arg connectivity_start_delay); $0 $@' ">
+    <param name="num_robots" value="$(arg n_robots)" />
+    <param name="alpha_elem" value="1.0" />
+    <param name="R" value="$(arg max_dist)" />
+  </node>
+
+  <!-- This node only expands the repeated per-agent ROS nodes. -->
+  <node name="multi_robot_spawner"
+        pkg="nmpc_ros"
+        type="multi_robot_spawner.py"
+        output="screen">
+    <param name="n_robots" value="$(arg n_robots)" />
+    <param name="max_dist" value="$(arg max_dist)" />
+    <param name="data_assoc_start_delay" value="$(arg data_assoc_start_delay)" />
+    <param name="data_assoc_delay_step" value="$(arg data_assoc_delay_step)" />
+    <param name="publish_initial_poses" value="$(arg publish_initial_poses)" />
+
+    <!-- Current 3-robot configuration, moved from three hard-coded publishers
+         into data. For N > 3, add one [x,y,z] entry per robot, or launch with
+         publish_initial_poses:=false if initial placement is handled by Unity. -->
+    <rosparam param="initial_poses">
+      - [1.8,  -3.2,  2.350]
+      - [6.04, -3.2,  2.350]
+      - [4.0, -14.0,  2.350]
+      - [14.0, -3.2,  2.350]
+    </rosparam>
+  </node>
+</launch>
+
+<!-- 
+roslaunch nmpc_ros nmpc_multi_parametric.launch n_robots:=4
+-->

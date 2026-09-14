@@ -85,7 +85,17 @@ class NeuralMPC:
         rospy.on_shutdown(self.save_all)
 
         # agent number
-        self.n_agent = rospy.get_param('~n_agent', 1) # default 1
+        self.n_agent = int(rospy.get_param('~n_agent', 1)) # default 1
+
+        # total number of robots (parametric team size)
+        self.n_robots = int(rospy.get_param('~n_robots', 3))
+
+        if self.n_robots < 1:
+            raise ValueError("~n_robots must be >= 1")
+        if not 1 <= self.n_agent <= self.n_robots:
+            raise ValueError(
+                f"Invalid agent id {self.n_agent}: expected 1 <= n_agent <= {self.n_robots}"
+            )
         
         self.tf_buffer = tf2_ros.Buffer()
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer)
@@ -127,9 +137,8 @@ class NeuralMPC:
 
         # Consensus protocol
         # Network connection (fully connected)
-        n_robots = 3
-        neighbors = list(range(1, n_robots+1))
-        neighbors.remove(int(self.n_agent))
+        neighbors = list(range(1, self.n_robots + 1))
+        neighbors.remove(self.n_agent)
         self.neighbors_id = neighbors
         # subscibers
         subscribers_net = []
@@ -138,7 +147,7 @@ class NeuralMPC:
             sub = rospy.Subscriber(topic, Float64MultiArray, self.consensus_lambda)
             subscribers_net.append(sub)
         # neighbors' positions
-        self.neighbors_pos = ca.DM.zeros(2*(n_robots+1), 1) # id vicino e id+1 = posizione x e y in lista
+        self.neighbors_pos = ca.DM.zeros(2*(self.n_robots + 1), 1) # id vicino e id+1 = posizione x e y in lista
         # Lambda consensus variables
         self.lambda_cons = ca.DM.ones(self.trees_pos.shape[0], 1) * 0.5 # consensus value
         self.latest_detection = np.zeros(self.trees_pos.shape[0]) # time last detected lambda
